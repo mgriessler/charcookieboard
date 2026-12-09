@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Cookie code tests</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; }
+    .pass { color: #1b6b3a; } .fail { color: #c8102e; }
+    #grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1rem; }
+    #grid svg { width: 120px; height: 120px; background: #f3f3f3; border-radius: 8px; }
+  </style>
+  <script src="js/config.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/palettes.js"></script>
+  <script src="js/font.js"></script>
+  <script src="js/shapes.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/host.js"></script>
+</head>
+<body>
+  <h1>🍪 Cookie code round-trip tests</h1>
+  <p>Checks that every random design survives encode → decode with an identical code and an identical rendered SVG.</p>
+  <pre id="out">Running…</pre>
+  <div id="grid"></div>
+  <script>
+    (async () => {
+      const out = document.getElementById('out');
+      const lines = [];
+      let fails = 0, maxLen = 0, maxRender = 0;
+      const N = 200;
+      const t0 = performance.now();
+      const designs = [];
+      for (let i = 0; i < N; i++) {
+        const S = CK.state.random();
+        // exercise every layer option, not only what random() picks
+        const k = CK.state.KINDS[i % 4];
+        const L = CK.state.newLayer(k, S);
+        if (k === 'pipe') { L.pat = CK.state.PIPE_PATS[i % 8]; L.free = [[[100, 100], [150, 120], [200, 180]], [[220, 220]]]; L.txt = 'HI ♥\nMOM'; }
+        if (k === 'wet') L.pat = CK.state.WET_PATS[i % 4];
+        if (k === 'spr') { L.typ = CK.state.SPR_TYPES[i % 3]; L.loc = CK.state.SPR_LOCS[i % 5]; }
+        if (k === 'candy') { L.typ = CK.state.CANDY_TYPES[i % 6]; L.loc = CK.state.CANDY_LOCS[i % 5]; L.spots = [[200, 200], [180, 230]]; }
+        S.layers.push(L);
+        if (i % 10 === 0) { S.shape.c = 'custom'; S.shape.pts = [[80, 80], [320, 90], [300, 320], [200, 260], [90, 310]]; }
+        S.meta = { n: 'Tester ' + i, cn: 'Cookie “' + i + '” & <friends>' };
+        designs.push(S);
+      }
+      for (let i = 0; i < N; i++) {
+        const S = CK.state.sanitize(designs[i]);
+        const code = await CK.state.encode(S);
+        maxLen = Math.max(maxLen, code.length);
+        const back = await CK.state.decode(code);
+        const code2 = await CK.state.encode(back);
+        const r1 = CK.render(S, { uid: 't' }), r2 = CK.render(back, { uid: 't' });
+        maxRender = Math.max(maxRender, r1.length);
+        if (code !== code2) { fails++; lines.push(`✗ #${i}: code changed after round trip`); }
+        if (r1 !== r2) { fails++; lines.push(`✗ #${i}: render changed after round trip`); }
+        if (i < 40) document.getElementById('grid').insertAdjacentHTML('beforeend', CK.render(back, { uid: 'g' + i, size: 120 }));
+      }
+      // garbage input must never throw from sanitize/render
+      for (const junk of [null, 42, 'x', { layers: 'no' }, { layers: [{ k: 'pipe', free: 'bad', w: 1e9 }] }, { shape: { c: 'custom', pts: [[1]] } }, { base: { col: 'red' } }]) {
+        try { CK.render(junk); } catch (e) { fails++; lines.push('✗ junk input threw: ' + e.message); }
+      }
+      for (const bad of ['', 'CK1.', 'CK1.abc', 'hello', 'CK0.e30']) {
+        try { await CK.state.decode(bad); fails++; lines.push('✗ bad code decoded: ' + bad); } catch (e) { /* expected */ }
+      }
+      // host extraction: codes inside email text, wrapped across lines, duplicated via links
+      const code = await CK.state.encode(designs[3]);
+      const email = `Hi Matt!\n\nHere's my cookie:\n\n${code.slice(0, 60)}\n${code.slice(60)}\n\nSee it: https://x.test/#c=${code}\n\n— me\n${await CK.state.encode(designs[4])}`;
+      const ex = await CK.host.extract(email);
+      if (ex.found.length !== 2 || ex.bad.length) { fails++; lines.push(`✗ host extract found ${ex.found.length}, bad ${ex.bad.length} (expected 2, 0)`); }
+      const ms = Math.round(performance.now() - t0);
+      out.innerHTML = (fails ? `<b class="fail">${fails} FAILURE(S)</b>\n` : `<b class="pass">ALL PASSED ✓</b>\n`) +
+        `${N} designs · longest code ${maxLen} chars · largest SVG ${Math.round(maxRender / 1024)} KB · ${ms} ms\n` + lines.join('\n');
+      document.title = fails ? 'FAIL' : 'PASS';
+    })().catch((e) => { document.getElementById('out').textContent = 'CRASH: ' + e.stack; document.title = 'CRASH'; });
+  </script>
+</body>
+</html>

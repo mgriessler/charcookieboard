@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Christmas Cookie Party · Bake your RSVP</title>
+  <meta name="description" content="Design a Christmas cookie to RSVP for the cookie party!">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍪</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/config.js"></script>
+  <script defer src="js/util.js"></script>
+  <script defer src="js/rng.js"></script>
+  <script defer src="js/palettes.js"></script>
+  <script defer src="js/font.js"></script>
+  <script defer src="js/shapes.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="js/render.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/host.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="site-head">
+    <ul class="lights" aria-hidden="true">
+      <li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li>
+      <li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li>
+    </ul>
+    <h1 id="party-title">Christmas Cookie Party</h1>
+    <p class="party-when" id="party-when"></p>
+    <p class="tagline">🍪 Bake a cookie to RSVP! Design it below, then send it to <span class="host-name">Matt</span>. 🍪</p>
+  </header>
+
+  <main id="designer" class="designer">
+    <section class="stage" aria-label="Your cookie">
+      <div class="stage-card">
+        <div class="toolbar">
+          <button type="button" class="tbtn" id="btn-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button type="button" class="tbtn" id="btn-redo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+          <span class="spacer"></span>
+          <button type="button" class="tbtn" id="btn-surprise" title="Make a random cookie">🎲 Surprise me</button>
+          <button type="button" class="tbtn" id="btn-reset" title="Start over">↺ Start over</button>
+        </div>
+        <div id="preview" class="preview">
+          <div class="plate" aria-hidden="true"></div>
+          <div id="cookie-svg" class="cookie-svg" role="img" aria-label="Preview of your cookie"></div>
+          <svg id="overlay" class="overlay" viewBox="0 0 400 400" aria-hidden="true">
+            <path id="ink" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+          </svg>
+        </div>
+        <p id="hint" class="hint" aria-live="polite"></p>
+        <p id="caption" class="caption"></p>
+      </div>
+    </section>
+    <div id="steps" class="steps"></div>
+  </main>
+
+  <main id="host" class="host" hidden>
+    <section class="step host-controls no-print">
+      <h2>🎅 Host corner</h2>
+      <p>Paste RSVP emails or cookie codes below. Any text works: every cookie code in it will be found.</p>
+      <textarea id="host-input" rows="8" spellcheck="false" placeholder="Paste emails or CK1.… codes here"></textarea>
+      <div class="row">
+        <button type="button" class="btn" id="host-go">🍪 Show cookies</button>
+        <label>Cookies per page
+          <select id="host-per">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
+            <option value="6">6</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="host-names" checked> Show names</label>
+        <button type="button" class="btn green" id="host-print">🖨️ Print</button>
+        <span id="host-count" class="note"></span>
+        <span class="spacer"></span>
+        <a href="#" class="back">← Back to the cookie designer</a>
+      </div>
+      <p id="host-errors" class="err" role="alert"></p>
+    </section>
+    <section id="host-sheet" class="host-sheet per-4" aria-label="Printable cookies"></section>
+  </main>
+
+  <footer class="site-foot no-print">
+    Made with 🎄, 🧈 and a lot of sugar · <a href="#host">Host corner</a>
+  </footer>
+
+  <dialog id="import-dlg" class="dlg">
+    <form id="import-form">
+      <h2>📥 Import a cookie</h2>
+      <p>Paste a cookie code (it starts with <code>CK1.</code>) or a cookie link.</p>
+      <textarea id="import-text" rows="5" spellcheck="false" required></textarea>
+      <p id="import-err" class="err" role="alert"></p>
+      <div class="row">
+        <button type="submit" class="btn">Load cookie</button>
+        <button type="button" class="btn ghost" id="import-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
