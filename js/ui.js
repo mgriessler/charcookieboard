@@ -418,7 +418,7 @@
       const code = await CK.state.encode(UI.S);
       location.href = CK.exporter.mailto(CK.state.sanitize(UI.S), code);
     } }, '✉️ Email my RSVP') : null;
-    const more = h('details', { class: 'more' }, h('summary', null, 'More options'),
+    const more = h('div', { class: 'more' },
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn ghost sm', onclick: () => CK.exporter.downloadPNG(UI.S).catch(() => toast('Sorry, the PNG download failed in this browser.')) }, '🖼️ Download PNG'),
         h('button', { type: 'button', class: 'btn ghost sm', onclick: () => CK.exporter.downloadSVG(UI.S) }, '📐 Download SVG'),

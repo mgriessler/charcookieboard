@@ -268,7 +268,6 @@ textarea:focus, input:focus { outline: 3px solid rgba(200, 16, 46, .3); outline-
 }
 .big-row { margin-top: .8rem; }
 .more { margin-top: 1rem; }
-.more summary { cursor: pointer; font-weight: 800; color: var(--muted); }
 
 /* toast */
 .toast {
