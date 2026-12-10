@@ -510,18 +510,34 @@
       ex = x; ey = y;
     }
     const R = 26 + S.bite.sz * 44, mx = ex + dx * R * 0.42, my = ey + dy * R * 0.42;
-    const circles = [[mx, my, R]], inward = a + Math.PI;
-    for (let j = -2; j <= 2; j++) {
-      const b = inward + j * 0.42 + r.range(-0.06, 0.06);
-      circles.push([mx + Math.cos(b) * R * 0.97, my + Math.sin(b) * R * 0.97, R * r.range(0.22, 0.3)]);
+    // Tooth marks go all the way round the bite, so wherever it cuts the cookie (on angular
+    // shapes it can reach past the side facing the middle) the edge is scalloped, never a
+    // smooth arc. The teeth overlap their neighbors so no plain stretch shows between them.
+    const circles = [[mx, my, R]], inward = a + Math.PI, teeth = 16;
+    for (let j = 0; j < teeth; j++) {
+      const b = inward + j * Math.PI * 2 / teeth + r.range(-0.04, 0.04);
+      circles.push([mx + Math.cos(b) * R * 0.97, my + Math.sin(b) * R * 0.97, R * r.range(0.24, 0.3)]);
     }
     const cs = circles.map(([x, y, rr]) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(rr)}"/>`).join('');
     const crumb = U.shade(DOUGH[S.dough.t].raw, 0.05);
+    // Crumbs fall on the plate, never past its rim. The plate is a circle round the middle of
+    // the picture and the cookie is scaled about that same point, so measure in cookie units
+    // (rotation doesn't matter). When there's no room out past the bite, a crumb lands closer
+    // in, and as a last resort it's pulled straight back onto the plate.
+    const plateR = 178 / cookieScale(S.shape.sz) - 5;
+    const onPlate = (x, y) => Math.hypot(x - 200, y - 200) <= plateR;
     let crumbs = '';
     const n = r.int(4, 8);
     for (let k = 0; k < n; k++) {
-      const dist = R * 0.9 + r.range(6, 40), side = r.range(-R * 0.9, R * 0.9);
-      const cx = ex + dx * dist - dy * side, cy = ey + dy * dist + dx * side;
+      let cx, cy;
+      for (let t = 0; t < 30; t++) {
+        const reach = 1 - t / 30;
+        const dist = R * (0.3 + 0.6 * reach) + r.range(6, 6 + 34 * reach), side = r.range(-R * 0.9, R * 0.9);
+        cx = ex + dx * dist - dy * side; cy = ey + dy * dist + dx * side;
+        if (onPlate(cx, cy)) break;
+      }
+      const off = Math.hypot(cx - 200, cy - 200);
+      if (off > plateR) { cx = 200 + (cx - 200) * plateR / off; cy = 200 + (cy - 200) * plateR / off; }
       const m = r.int(4, 6), poly = [];
       for (let j = 0; j < m; j++) { const aa = j / m * Math.PI * 2 + r.range(-0.3, 0.3), rr = r.range(1.5, 4.5); poly.push([cx + rr * Math.cos(aa), cy + rr * Math.sin(aa)]); }
       crumbs += `<path d="${U.poly(poly, true)}" fill="${r() < 0.5 ? top : crumb}"/>`;

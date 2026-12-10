@@ -384,7 +384,7 @@
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!S.bite.on, onchange: (e) => change((S) => { S.bite.on = e.target.checked ? 1 : 0; }) }), ' Take a bite! 😋'),
     ];
     if (S.bite.on) {
-      out.push(slider('Bite spot', S.bite.a, -180, 180, 1, (v) => live((S) => { S.bite.a = v; }), (v) => `${Math.round(v)}°`));
+      out.push(slider('Bite spot', S.bite.a, -180, 180, 1, (v) => live((S) => { S.bite.a = v; }), () => ''));
       out.push(slider('Bite size', S.bite.sz, 0, 1, 0.01, (v) => live((S) => { S.bite.sz = v; }), (v) => (v < 0.33 ? 'Nibble' : v < 0.66 ? 'Bite' : 'Chomp'), ['Nibble', 'Chomp']));
       out.push(reshuffle((S) => { S.bite.seed = CK.newSeed(); }, '🎲 New crumbs'));
     }
