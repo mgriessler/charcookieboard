@@ -18,5 +18,5 @@ CK.config = {
 
   // The public address of the site, e.g. https://username.github.io/charcookieboard/
   // Used for "see my cookie" links. Leave blank to use the current page address.
-  SITE_URL: 'charcookieboard.boats',
+  SITE_URL: 'https://charcookieboard.boats/',
 };
