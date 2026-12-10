@@ -153,7 +153,7 @@
       h('button', { type: 'button', class: 'pal' + (k === value ? ' on' : ''), 'aria-pressed': String(k === value), onclick: () => pick(k) },
         h('span', { class: 'strip' }, p.colors.map((c) => h('i', { style: `background:${c}` }))), h('span', { class: 'pname' }, p.name))));
   }
-  const reshuffle = (fn, label = '🎲 Reshuffle') => h('button', { type: 'button', class: 'btn ghost sm', onclick: () => change((S) => fn(S)) }, label);
+  const reshuffle = (fn, label = '🎲 Regenerate Seed') => h('button', { type: 'button', class: 'btn ghost sm', onclick: () => change((S) => fn(S)) }, label);
   const note = (text) => h('p', { class: 'note' }, text);
   /** A small ⓘ that shows `text` on hover, keyboard focus, or tap. */
   let tipId = 0;
@@ -163,6 +163,10 @@
       h('button', { type: 'button', class: 'info-btn', 'aria-label': 'What does this do?', 'aria-describedby': id }, 'i'),
       h('span', { class: 'tip', role: 'tooltip', id }, text));
   }
+  /** Step 4's 🎲 Regenerate Seed button for layer i, with an ⓘ saying what it changes. */
+  const randomize = (i, tip) => h('div', { class: 'row' },
+    reshuffle((S) => { S.layers[i].seed = CK.newSeed(); }),
+    info(tip + ' Everything else stays the same. Undo brings the old one back.'));
 
   /* ---------------- step panels ---------------- */
   function doughPanel() {
@@ -235,7 +239,7 @@
         if (b.t === 'dipHalf' || b.t === 'dipCorner') what.push('the wiggle and drips of the chocolate line');
         if (b.t === 'sanding') what.push('how the sugar crystals are scattered');
         out.push(h('div', { class: 'row' },
-          reshuffle((S) => { S.base.seed = CK.newSeed(); }, '🎲 Regenerate Seed'),
+          reshuffle((S) => { S.base.seed = CK.newSeed(); }),
           info(`Picks a new random layout for ${what.join(' and ')}. Your colors and choices stay the same, and the dough texture is regenerated with the new seed. Undo brings the old one back.`)));
       }
     }
@@ -272,7 +276,8 @@
       out.push(field('Icing color', colorRow(L.col, (c) => { UI.S.layers[i].col = c; })));
       out.push(slider('Line width', L.w, 2, 14, 0.5, (v) => lv((L) => { L.w = v; }), (v) => (v <= 3.5 ? 'Fine tip' : v <= 7 ? 'Medium' : 'Thick')));
       if (['outline', 'dots', 'zigzag'].includes(L.pat)) out.push(slider('Distance from edge', L.ins, 4, 40, 1, (v) => lv((L) => { L.ins = v; }), (v) => `${Math.round(v)}`));
-      if (['swirls', 'drizzle'].includes(L.pat)) out.push(slider('Amount', L.dens, 0, 1, 0.01, (v) => lv((L) => { L.dens = v; }), (v) => (v < 0.33 ? 'A little' : v < 0.66 ? 'Some' : 'Lots')), reshuffle((S) => { S.layers[i].seed = CK.newSeed(); }));
+      if (['swirls', 'drizzle'].includes(L.pat)) out.push(slider('Amount', L.dens, 0, 1, 0.01, (v) => lv((L) => { L.dens = v; }), (v) => (v < 0.33 ? 'A little' : v < 0.66 ? 'Some' : 'Lots')),
+        randomize(i, L.pat === 'swirls' ? 'Picks new random spots, sizes and spin directions for the swirls.' : 'Picks a new random angle and wobble for the drizzle lines.'));
       if (L.pat === 'free') {
         out.push(note('🖌️ Draw on the cookie to pipe icing.'));
         out.push(h('div', { class: 'row' },
@@ -287,7 +292,12 @@
       out.push(field('Color 2', colorRow(L.cols[1], (c) => { UI.S.layers[i].cols[1] = c; })));
       out.push(slider('Spacing', L.dens, 0, 1, 0.01, (v) => lv((L) => { L.dens = v; }), (v) => (v < 0.33 ? 'Wide' : v < 0.66 ? 'Medium' : 'Tight')));
       if (L.pat === 'feather' || L.pat === 'marble') out.push(slider('Direction', L.ang, -90, 90, 1, (v) => lv((L) => { L.ang = v; }), (v) => `${Math.round(v)}°`));
-      if (L.pat !== 'hearts') out.push(reshuffle((S) => { S.layers[i].seed = CK.newSeed(); }));
+      // dragged hearts are evenly spaced, with nothing random to change
+      if (L.pat !== 'hearts') out.push(randomize(i, {
+        feather: 'Moves where the drag lines cut across the stripes.',
+        web: 'Turns the web so the drag lines fall in new places.',
+        marble: 'Picks new places for the color bands and a new swirl.',
+      }[L.pat]));
     } else if (L.k === 'spr') {
       out.push(field('Type', tiles(SPR_TYPES, L.typ, (v) => set((L) => { L.typ = v; }), 'small')));
       out.push(field('Colors', paletteRow(L.pal, (v) => set((L) => { L.pal = v; }), true)));
@@ -297,7 +307,9 @@
       }))));
       out.push(slider('Density', L.dens, 0, 1, 0.01, (v) => lv((L) => { L.dens = v; }), (v) => (v < 0.33 ? 'Light' : v < 0.66 ? 'Medium' : 'Heavy')));
       if (L.loc === 'text' || L.loc === 'face') out.push(...placeControls(L, i, L.loc));
-      out.push(reshuffle((S) => { S.layers[i].seed = CK.newSeed(); }));
+      out.push(randomize(i, (L.loc === 'text' || L.loc === 'face'
+        ? 'Re-sprinkles along the same lines: each sprinkle lands in a slightly different spot'
+        : 'Scatters the sprinkles again: each one lands in a new random spot') + ', with a new color from its palette.'));
     } else {
       out.push(field('Candy', tiles(CANDY_TYPES, L.typ, (v) => set((L) => { L.typ = v; }), 'small')));
       if (L.typ === 'mm') out.push(field('Colors', paletteRow(L.pal, (v) => set((L) => { L.pal = v; }), true)));
@@ -311,7 +323,10 @@
         out.push(h('button', { type: 'button', class: 'btn ghost sm', disabled: !L.spots.length, onclick: () => set((L) => { L.spots = []; }) }, '🧽 Clear candies'));
       }
       if (L.loc === 'text' || L.loc === 'face') out.push(...placeControls(L, i, L.loc));
-      if (L.loc !== 'spots') out.push(reshuffle((S) => { S.layers[i].seed = CK.newSeed(); }));
+      // Silver dragées and red hots placed along text or a face have nothing random to change
+      const look = { mm: 'new colors from the palette', kiss: 'a new tilt for each kiss', chip: 'a new tilt for each chip', pep: 'new crushed shapes and colors' }[L.typ];
+      if (L.loc === 'scatter' || L.loc === 'edge') out.push(randomize(i, `Scatters the candies in new random spots${look ? ', with ' + look : ''}.`));
+      else if (L.loc !== 'spots' && look) out.push(randomize(i, `Keeps the candies where they are and gives them ${look}.`));
     }
     return out;
   }
@@ -321,10 +336,6 @@
     if (L.k === 'wet') return L_(WET_PATS)[L.pat];
     if (L.k === 'spr') return `${L_(SPR_TYPES)[L.typ]} · ${L_(SPR_LOCS)[L.loc].toLowerCase()}`;
     return `${L_(CANDY_TYPES)[L.typ]} · ${L_(CANDY_LOCS)[L.loc].toLowerCase()}`;
-  }
-  function swatch(L) {
-    const cols = L.k === 'pipe' ? [L.col] : L.k === 'wet' ? L.cols : CK.palettes[L.pal].colors.slice(0, 3);
-    return h('span', { class: 'lsw' }, cols.map((c) => h('i', { style: `background:${c}` })));
   }
 
   function decoPanel() {
@@ -345,7 +356,6 @@
       },
       h('span', { class: 'lic', 'aria-hidden': 'true' }, KIND[L.k][0]),
       h('span', { class: 'lname' }, KIND[L.k][1], h('small', null, summary(L))),
-      swatch(L),
       h('span', { class: 'ops' },
         op('▲', 'Move under the layer before', () => { change((S) => { const [x] = S.layers.splice(i, 1); S.layers.splice(i - 1, 0, x); }); }, i === 0),
         op('▼', 'Move on top of the layer after', () => { change((S) => { const [x] = S.layers.splice(i, 1); S.layers.splice(i + 1, 0, x); }); }, i === S.layers.length - 1),
