@@ -74,10 +74,31 @@
       if (o.margin && g.nearEdge(d, x, y, o.margin)) continue;
       if (o.edge && !g.nearEdge(d, x, y, o.edge)) continue;
       if (o.center && Math.hypot(x - o.center[0], y - o.center[1]) > o.center[2]) continue;
+      if (onJam(o.jam, x, y, o.pad)) continue;
       if (o.minDist && out.some((p) => Math.hypot(p[0] - x, p[1] - y) < o.minDist)) continue;
       out.push([x, y]);
     }
     return out;
+  }
+
+  /** A Linzer's jam window (where it sits and how big), or null for other doughs. */
+  function jamWindow(S, sh) {
+    if (S.dough.t !== 'linzer') return null;
+    const bb = sh.bbox, [x, y] = sh.anchor;
+    const r = U.clamp(Math.min(bb.w, bb.h) * 0.12, 14, 26);
+    return { x, y, r, d: CK.shapes.windowPath(S.dough.win, x, y, r) };
+  }
+  /** Would something of radius pad at (x, y) touch the jam? (A circle round every window kind.) */
+  const onJam = (J, x, y, pad = 0) => !!J && Math.hypot(x - J.x, y - J.y) < J.r * 1.12 + 2 + pad;
+  /** A mask attribute that cuts the jam window out of continuous decorations (lines, wet icing). */
+  function jamMask(J, id, defs) {
+    if (!J) return '';
+    if (!defs.jam) {
+      defs.push(`<mask id="${id}nojam" maskUnits="userSpaceOnUse" x="-100" y="-100" width="600" height="600"><rect x="-100" y="-100" width="600" height="600" fill="#fff"/>` +
+        `<path d="${J.d}" fill="#000" stroke="#000" stroke-width="3" stroke-linejoin="round"/></mask>`);
+      defs.jam = true;
+    }
+    return ` mask="url(#${id}nojam)"`;
   }
 
   /** Text or face strokes/dots for a layer placed by the guest. */
@@ -196,9 +217,7 @@
   }
 
   function linzerWindow(S, sh, id, top) {
-    const bb = sh.bbox, [x, y] = sh.anchor;
-    const r = U.clamp(Math.min(bb.w, bb.h) * 0.12, 14, 26);
-    const wp = CK.shapes.windowPath(S.dough.win, x, y, r);
+    const { x, y, r, d: wp } = jamWindow(S, sh);
     return `<path d="${wp}" fill="#5e0714" transform="translate(0 2)"/><path d="${wp}" fill="url(#${id}jam)"/>` +
       `<path d="${wp}" fill="none" stroke="${U.shade(top, -0.35)}" stroke-width="2.2"/>` +
       `<ellipse cx="${f(x - r * 0.3)}" cy="${f(y - r * 0.3)}" rx="${f(r * 0.28)}" ry="${f(r * 0.13)}" fill="#fff" opacity=".5" transform="rotate(-25 ${f(x - r * 0.3)} ${f(y - r * 0.3)})"/>`;
@@ -206,7 +225,7 @@
 
   /* ---------------- decorations ---------------- */
   function pipeLayer(L, i, S, sh, id, defs) {
-    const d = sh.d, w = L.w, col = L.col, r = CK.rng(L.seed);
+    const d = sh.d, w = L.w, col = L.col, r = CK.rng(L.seed), J = jamWindow(S, sh);
     const stroke = `fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"`;
     let inner = '';
     switch (L.pat) {
@@ -219,7 +238,7 @@
         break;
       }
       case 'dots': {
-        const pts = G().outline(d, w * 2.7, L.ins).filter((p) => p.ok);
+        const pts = G().outline(d, w * 2.7, L.ins).filter((p) => p.ok && !onJam(J, p.x, p.y, w * 0.8));
         inner = `<g fill="${col}">` + pts.map((p) => `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(w * 0.8)}"/>`).join('') + '</g>';
         break;
       }
@@ -240,7 +259,7 @@
           for (let t = 0; t < 240 && !spot; t++) {
             if (t && t % 60 === 0) R = Math.max(Rmin, R * 0.8);
             const x = bb.x + r() * bb.w, y = bb.y + r() * bb.h;
-            if (!g.inside(d, x, y) || g.nearEdge(d, x, y, R + w / 2 + 2)) continue;
+            if (!g.inside(d, x, y) || g.nearEdge(d, x, y, R + w / 2 + 2) || onJam(J, x, y, R + w / 2 + 2)) continue;
             if (swirls.some((s) => Math.hypot(s[0] - x, s[1] - y) < s[2] + R + w + gap)) continue;
             spot = [x, y, R];
           }
@@ -281,7 +300,9 @@
         break;
       }
     }
-    return `<g filter="url(#${id}puff)"><g clip-path="url(#${id}clip)">${inner}</g></g>`;
+    // hand-drawn lines go where the guest put them; generated ones keep off the jam
+    const m = L.pat === 'free' ? '' : jamMask(J, id, defs);
+    return `<g filter="url(#${id}puff)"><g clip-path="url(#${id}clip)"><g${m}>${inner}</g></g></g>`;
   }
 
   function wetLayer(L, i, S, sh, id, defs) {
@@ -352,7 +373,7 @@
       inner = `<g filter="url(#${fid})"><g transform="translate(${f(bb.cx)} ${f(bb.cy)}) rotate(${f(L.ang)})">${bands}</g></g>`;
     }
     const Rg = region(S, sh, id, defs);
-    return `<g filter="url(#${id}wet)">${Rg.open}${inner}${Rg.close}</g>`;
+    return `<g filter="url(#${id}wet)">${Rg.open}<g${jamMask(jamWindow(S, sh), id, defs)}>${inner}</g>${Rg.close}</g>`;
   }
 
   /** Points spread evenly along a stroke, centered (half a gap in from each tip), so even a
@@ -387,10 +408,12 @@
     // confetti pieces are big enough to notice overlaps: keep their centers at least
     // one piece apart (max radius 4.4 + stroke, twice, plus a hair of space)
     const conf = L.typ === 'conf', minDist = conf ? 10 * sz : 0;
+    // keep every piece off a Linzer's jam: pad by the biggest piece's reach
+    const jam = jamWindow(S, sh), pad = { non: 2.2, jim: 6.1 * sz, conf: 5.2 * sz }[L.typ];
     let pts;
-    if (L.loc === 'all') pts = sampleInside(sh, Math.min(900, Math.round(n)), r, { margin: 2, minDist });
-    else if (L.loc === 'edge') pts = sampleInside(sh, Math.min(600, Math.round(n * 0.4)), r, { edge: 20, minDist });
-    else if (L.loc === 'center') pts = sampleInside(sh, Math.min(500, Math.round(n * 0.35)), r, { center: [sh.anchor[0], sh.anchor[1], Math.min(bb.w, bb.h) * 0.3], minDist });
+    if (L.loc === 'all') pts = sampleInside(sh, Math.min(900, Math.round(n)), r, { margin: 2, minDist, jam, pad });
+    else if (L.loc === 'edge') pts = sampleInside(sh, Math.min(600, Math.round(n * 0.4)), r, { edge: 20, minDist, jam, pad });
+    else if (L.loc === 'center') pts = sampleInside(sh, Math.min(500, Math.round(n * 0.35)), r, { center: [sh.anchor[0], sh.anchor[1], Math.min(bb.w, bb.h) * 0.3], minDist, jam, pad });
     else {
       // Density sweeps the spacing along the lines from sparse to packed, evenly across the
       // slider (geometric, so every step looks like a similar change). Confetti goes no closer
@@ -410,6 +433,7 @@
       });
       // where letter strokes meet or cross, drop confetti that would land on a neighbor
       if (conf) pts = pts.reduce((keep, p) => (keep.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < minDist) ? keep : keep.concat([p])), []);
+      pts = pts.filter(([x, y]) => !onJam(jam, x, y, pad));
     }
     let out = '';
     for (const [x, y] of pts) {
@@ -429,15 +453,17 @@
     const r = CK.rng(L.seed), sz = CANDY_SIZE[L.typ], colors = CK.palettes[L.pal].colors;
     const many = L.typ === 'pep' ? 4 : 1;
     const minDist = L.typ === 'pep' ? 4 : sz * 2.1;
+    const jam = jamWindow(S, sh), pad = L.typ === 'kiss' ? 12 : L.typ === 'pep' ? 6 : sz;
     let pts;
-    if (L.loc === 'scatter') pts = sampleInside(sh, L.n * many, r, { minDist, margin: sz * 0.6 });
-    else if (L.loc === 'edge') pts = sampleInside(sh, L.n * many, r, { minDist, edge: 14 + sz });
+    if (L.loc === 'scatter') pts = sampleInside(sh, L.n * many, r, { minDist, margin: sz * 0.6, jam, pad });
+    else if (L.loc === 'edge') pts = sampleInside(sh, L.n * many, r, { minDist, edge: 14 + sz, jam, pad });
     else if (L.loc === 'spots') pts = L.spots.map((p) => p.slice());
     else {
       const g = placed(L, L.loc);
       pts = [];
       g.strokes.forEach((st) => U.resample(st, L.typ === 'pep' ? 4 : sz * 2.1).forEach((p) => pts.push(p)));
       g.dots.forEach(([x, y]) => pts.push([x, y]));
+      pts = pts.filter(([x, y]) => !onJam(jam, x, y, pad));
     }
     let out = '';
     for (const [x, y] of pts) {
