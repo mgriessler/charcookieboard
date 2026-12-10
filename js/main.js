@@ -1,4 +1,4 @@
-/* Startup, routing (#host, #c=CODE) and falling snow. */
+/* Startup, routing (#host, #c=CODE), header string lights and falling snow. */
 (function (CK) {
   'use strict';
   const $ = (s) => document.querySelector(s);
@@ -67,8 +67,37 @@
     requestAnimationFrame(tick);
   }
 
+  // Draw the light-string wire as one gentle sag and hang every bulb's socket
+  // exactly on it. The curve is a symmetric quadratic Bezier, i.e. a parabola,
+  // so its height at any x is easy to compute; redone whenever the width changes.
+  function lights() {
+    const ul = $('.lights');
+    if (!ul) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'wire');
+    const path = document.createElementNS(NS, 'path');
+    svg.appendChild(path);
+    ul.append(svg); // after the bulbs so their nth-child colours stay put
+    const bulbs = [...ul.querySelectorAll('li')];
+    const END_Y = 3, MID_Y = 19, OVERHANG = 0.02, SOCKET = 2; // px; socket straddles the wire
+    const layout = () => {
+      const W = ul.clientWidth;
+      if (!W) return;
+      const x0 = -W * OVERHANG, x2 = W * (1 + OVERHANG);
+      const yc = 2 * MID_Y - END_Y; // control point that puts the curve's lowest point at MID_Y
+      path.setAttribute('d', `M${x0},${END_Y} Q${W / 2},${yc} ${x2},${END_Y}`);
+      const yAt = (x) => { const t = (x - x0) / (x2 - x0); return END_Y + 4 * t * (1 - t) * (MID_Y - END_Y); };
+      for (const li of bulbs) li.style.setProperty('--y', `${(yAt(li.offsetLeft + li.offsetWidth / 2) + SOCKET).toFixed(1)}px`);
+    };
+    layout();
+    if (window.ResizeObserver) new ResizeObserver(layout).observe(ul);
+    else addEventListener('resize', layout);
+  }
+
   async function start() {
     partyInfo();
+    lights();
     let S = await loadFromHash();
     if (!S) {
       try {
