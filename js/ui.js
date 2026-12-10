@@ -155,6 +155,14 @@
   }
   const reshuffle = (fn, label = '🎲 Reshuffle') => h('button', { type: 'button', class: 'btn ghost sm', onclick: () => change((S) => fn(S)) }, label);
   const note = (text) => h('p', { class: 'note' }, text);
+  /** A small ⓘ that shows `text` on hover, keyboard focus, or tap. */
+  let tipId = 0;
+  function info(text) {
+    const id = 'tip' + ++tipId;
+    return h('span', { class: 'info' },
+      h('button', { type: 'button', class: 'info-btn', 'aria-label': 'What does this do?', 'aria-describedby': id }, 'i'),
+      h('span', { class: 'tip', role: 'tooltip', id }, text));
+  }
 
   /* ---------------- step panels ---------------- */
   function doughPanel() {
@@ -221,7 +229,15 @@
     if (b.t && b.t !== 'none') {
       out.push(field(isDip(b.t) ? 'Chocolate' : b.t === 'sanding' ? 'Sugar color' : 'Icing color', colorRow(b.col, (c) => { UI.S.base.col = c; })));
       out.push(field('Coverage', seg(COVS, b.cov, (v) => change((S) => { S.base.cov = v; }))));
-      if (b.cov === 'partial' || b.t === 'dipHalf' || b.t === 'dipCorner' || b.t === 'sanding') out.push(reshuffle((S) => { S.base.seed = CK.newSeed(); }));
+      if (b.cov === 'partial' || b.t === 'dipHalf' || b.t === 'dipCorner' || b.t === 'sanding') {
+        const what = [];
+        if (b.cov === 'partial') what.push('the shape of the partial icing');
+        if (b.t === 'dipHalf' || b.t === 'dipCorner') what.push('the wiggle and drips of the chocolate line');
+        if (b.t === 'sanding') what.push('how the sugar crystals are scattered');
+        out.push(h('div', { class: 'row' },
+          reshuffle((S) => { S.base.seed = CK.newSeed(); }, '🎲 Regenerate Seed'),
+          info(`Picks a new random layout for ${what.join(' and ')}. Your colors and choices stay the same, and the dough texture is regenerated with the new seed. Undo brings the old one back.`)));
+      }
     }
     return out;
   }

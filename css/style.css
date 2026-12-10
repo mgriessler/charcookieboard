@@ -211,6 +211,26 @@ a { color: var(--red); }
 .btn.ghost:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
 .btn.sm { padding: .35rem .75rem; font-size: .88rem; margin-top: .6rem; }
 .row .btn.sm { margin-top: 0; }
+/* ⓘ info tooltip */
+.info { position: relative; display: inline-flex; }
+.info-btn {
+  width: 1.4rem; height: 1.4rem; border-radius: 50%; padding: 0; cursor: help;
+  border: 2px solid var(--muted); background: #fff; color: var(--muted);
+  font: italic 800 .85rem/1 Georgia, serif;
+}
+.info-btn:hover, .info-btn:focus-visible { border-color: var(--red); color: var(--red); }
+.info .tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(260px, 70vw); z-index: 20;
+  background: var(--ink); color: #fff; font-size: .85rem; font-weight: 600; line-height: 1.35;
+  padding: .5rem .7rem; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+  visibility: hidden; opacity: 0; transition: opacity .15s;
+}
+.info .tip::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: var(--ink);
+}
+.info:hover .tip, .info:focus-within .tip { visibility: visible; opacity: 1; }
 .btn.big { font-size: 1.15rem; padding: .85rem 1.4rem; flex: 1 1 200px; }
 .btn:disabled { opacity: .45; cursor: default; }
 
