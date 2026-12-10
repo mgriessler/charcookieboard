@@ -13,7 +13,7 @@ CK.config = {
   // Party details shown in the header.
   PARTY_TITLE: 'Christmas Cookie Party',
   PARTY_DATE: 'Saturday, December 19',
-  PARTY_TIME: '2:00 – 5:00 PM',
+  PARTY_TIME: 'Starting at 7:00 PM',
   PARTY_PLACE: '',
 
   // The public address of the site, e.g. https://username.github.io/charcookieboard/
