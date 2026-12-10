@@ -76,7 +76,7 @@
         if (saved) S = CK.state.sanitize(JSON.parse(saved));
       } catch (e) { /* ignore */ }
     }
-    CK.ui.init(S || CK.state.starter());
+    CK.ui.init(S || CK.state.blank());
     CK.host.init();
     route();
     addEventListener('hashchange', async () => {

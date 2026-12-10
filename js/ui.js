@@ -140,7 +140,7 @@
       ends ? h('span', { class: 'ends' }, h('span', null, ends[0]), h('span', null, ends[1])) : null);
   }
   function colorRow(value, pick) {
-    const all = [...new Set([...CK.palettes[UI.S.pal].colors, ...CK.EXTRA_COLORS])];
+    const all = [...new Set([...CK.palettes[UI.S.pal || 'classic'].colors, ...CK.EXTRA_COLORS])];
     const custom = h('input', { type: 'color', value, 'aria-label': 'Custom color' });
     custom.addEventListener('input', () => live(() => pick(custom.value, true)));
     custom.addEventListener('change', () => { commit(); buildPanels(); });
@@ -208,17 +208,17 @@
 
   function basePanel() {
     const S = UI.S, b = S.base;
-    const isDip = (t) => t.startsWith('dip');
+    const isDip = (t) => !!t && t.startsWith('dip');
     const out = [
       field('Color palette', paletteRow(S.pal, applyPalette)),
       field('Base coat', tiles(BASES, b.t, (v) => change((S) => {
         const was = S.base.t;
         S.base.t = v;
         if (isDip(v) && !isDip(was)) S.base.col = '#4a2a1a';
-        else if (!isDip(v) && (isDip(was) || was === 'none' || was === 'sanding')) S.base.col = v === 'sanding' ? CK.palettes[S.pal].colors[0] : '#fbf7ef';
+        else if (!isDip(v) && (isDip(was) || !was || was === 'none' || was === 'sanding')) S.base.col = v === 'sanding' ? CK.palettes[S.pal || 'classic'].colors[0] : '#fbf7ef';
       }), 'small')),
     ];
-    if (b.t !== 'none') {
+    if (b.t && b.t !== 'none') {
       out.push(field(isDip(b.t) ? 'Chocolate' : b.t === 'sanding' ? 'Sugar color' : 'Icing color', colorRow(b.col, (c) => { UI.S.base.col = c; })));
       out.push(field('Coverage', seg(COVS, b.cov, (v) => change((S) => { S.base.cov = v; }))));
       if (b.cov === 'partial' || b.t === 'dipHalf' || b.t === 'dipCorner' || b.t === 'sanding') out.push(reshuffle((S) => { S.base.seed = CK.newSeed(); }));
@@ -265,7 +265,7 @@
       }
       if (L.pat === 'text' || L.pat === 'face') out.push(...placeControls(L, i, L.pat));
     } else if (L.k === 'wet') {
-      if (UI.S.base.t === 'none') out.push(note('💡 Wet-on-wet is piped into a wet base coat. Pick royal icing or glaze in step 3 for the best look.'));
+      if (!UI.S.base.t || UI.S.base.t === 'none') out.push(note('💡 Wet-on-wet is piped into a wet base coat. Pick royal icing or glaze in step 3 for the best look.'));
       out.push(field('Technique', tiles(WET_PATS, L.pat, (v) => set((L) => { L.pat = v; }), 'small')));
       out.push(field('Color 1', colorRow(L.cols[0], (c) => { UI.S.layers[i].cols[0] = c; })));
       out.push(field('Color 2', colorRow(L.cols[1], (c) => { UI.S.layers[i].cols[1] = c; })));
@@ -406,6 +406,10 @@
 
   function checkNames() {
     const m = UI.S.meta, err = $('#rsvp-err');
+    if (!CK.state.ready(UI.S)) {
+      err.textContent = `Your plate is empty! Pick a dough (step 1) and a shape (step 2) first.`;
+      return false;
+    }
     const missing = [];
     if (!m.n.trim()) { missing.push('your name'); $('#rsvp-n').classList.add('bad'); }
     if (!m.cn.trim()) { missing.push('a name for your cookie'); $('#rsvp-cn').classList.add('bad'); }
@@ -471,6 +475,7 @@
     $('#overlay').dataset.mode = m || '';
     hint.replaceChildren();
     if (m) hint.append(HINTS[m]);
+    else if (!CK.state.ready(UI.S)) hint.append(UI.S.dough.t ? '✂️ Now cut a shape in step 2.' : UI.S.shape.c ? '🧈 Now pick a dough in step 1.' : '🍪 Pick a dough and a shape to start your cookie.');
     if (m === 'shape') hint.append(' ', h('button', { type: 'button', class: 'btn ghost sm', onclick: () => { UI.drawingShape = false; updateHint(); } }, 'Cancel'));
   }
 
@@ -576,8 +581,8 @@
       UI.load(S);
     });
     $('#btn-reset').addEventListener('click', () => {
-      if (!confirm('Start over with a fresh cookie?')) return;
-      const S = CK.state.starter();
+      if (!confirm('Start over with an empty plate?')) return;
+      const S = CK.state.blank();
       S.meta = Object.assign({}, UI.S.meta);
       UI.load(S);
     });

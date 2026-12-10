@@ -83,6 +83,11 @@
     return L;
   }
 
+  /* Dough, cutter, base coat and palette may be null: "not chosen yet" (a blank
+   * cookie). Only an explicit null counts; a missing or invalid value still
+   * falls back to the default, so older codes read exactly as before. */
+  const opt = (v, fn) => (v === null ? null : fn(v));
+
   /** Returns a clean, complete, valid design from anything (even garbage). */
   function sanitize(o) {
     o = o && typeof o === 'object' ? o : {};
@@ -90,10 +95,10 @@
     const cutters = CK.shapes.ORDER.concat('custom');
     const S = {
       v: 1,
-      pal: palKey(o.pal),
-      dough: { t: en(d.t, DOUGHS, 'sugar'), th: num(d.th, 0, 1, 0.5, 2), win: en(d.win, WINDOWS, 'heart') },
-      shape: { c: en(sh.c, cutters, 'star'), pts: null, sz: num(sh.sz, 0, 1, 0.7, 2), rot: num(sh.rot, -180, 180, 0, 0) },
-      base: { t: en(b.t, BASES, 'royal'), col: col(b.col, '#fbf7ef'), cov: en(b.cov, COVS, 'inset'), seed: seed(b.seed) },
+      pal: opt(o.pal, palKey),
+      dough: { t: opt(d.t, (v) => en(v, DOUGHS, 'sugar')), th: num(d.th, 0, 1, 0.5, 2), win: en(d.win, WINDOWS, 'heart') },
+      shape: { c: opt(sh.c, (v) => en(v, cutters, 'star')), pts: null, sz: num(sh.sz, 0, 1, 0.7, 2), rot: num(sh.rot, -180, 180, 0, 0) },
+      base: { t: opt(b.t, (v) => en(v, BASES, 'royal')), col: col(b.col, '#fbf7ef'), cov: en(b.cov, COVS, 'inset'), seed: seed(b.seed) },
       layers: (Array.isArray(o.layers) ? o.layers : []).map(layer).filter(Boolean).slice(0, MAX_LAYERS),
       bake: num(o.bake, 0, 1, 0.45, 2),
       bite: { on: bi.on ? 1 : 0, a: num(bi.a, -180, 180, -40, 0), sz: num(bi.sz, 0, 1, 0.5, 2), seed: seed(bi.seed) },
@@ -108,32 +113,31 @@
 
   /* ---------- new things ---------- */
   function newLayer(k, S) {
-    const P = CK.palettes[S.pal].colors;
+    const pal = S.pal || 'classic';
+    const P = CK.palettes[pal].colors;
     const sh = CK.shapes.get(S.shape);
     const L = { k, seed: CK.newSeed(), x: sh.text.x, y: sh.text.y, s: sh.text.s, r: 0, txt: 'JOY', face: S.shape.c === 'gingerman' ? 'gingerman' : 'happy', dens: 0.5 };
     if (k === 'pipe') Object.assign(L, { pat: 'outline', col: P[0], w: 5, ins: 12, free: [] });
     if (k === 'wet') Object.assign(L, { pat: 'feather', cols: [P[0], P[1]], ang: 0 });
-    if (k === 'spr') Object.assign(L, { typ: 'non', loc: 'all', pal: S.pal });
-    if (k === 'candy') Object.assign(L, { typ: 'mm', loc: 'scatter', pal: S.pal, n: 10, spots: [] });
+    if (k === 'spr') Object.assign(L, { typ: 'non', loc: 'all', pal });
+    if (k === 'candy') Object.assign(L, { typ: 'mm', loc: 'scatter', pal, n: 10, spots: [] });
     return layer(L);
   }
 
-  function starter() {
-    const S = sanitize({
-      pal: 'classic',
-      dough: { t: 'sugar', th: 0.45 },
-      shape: { c: 'star', sz: 0.72 },
-      base: { t: 'royal', col: '#fbf7ef', cov: 'inset', seed: CK.newSeed() },
+  /** An empty plate: nothing chosen in any step yet. */
+  function blank() {
+    return sanitize({
+      pal: null,
+      dough: { t: null, th: 0.45 },
+      shape: { c: null, sz: 0.72 },
+      base: { t: null, col: '#fbf7ef', cov: 'inset', seed: CK.newSeed() },
       bake: 0.42,
       bite: { on: 0, a: -40, sz: 0.5, seed: CK.newSeed() },
     });
-    const outline = newLayer('pipe', S);
-    outline.ins = 9;
-    const spr = newLayer('spr', S);
-    spr.loc = 'center';
-    S.layers = [outline, spr];
-    return S;
   }
+
+  /** True once there is a cookie to show: a dough and a shape are chosen. */
+  const ready = (S) => !!(S.dough.t && S.shape.c);
 
   /** "Surprise me": a random (but tasteful-ish) cookie. */
   function random() {
@@ -212,6 +216,6 @@
 
   CK.state = {
     DOUGHS, WINDOWS, BASES, COVS, KINDS, PIPE_PATS, WET_PATS, SPR_TYPES, SPR_LOCS, CANDY_TYPES, CANDY_LOCS,
-    MAX_LAYERS, MAX_FREE_PTS, sanitize, newLayer, starter, random, encode, decode,
+    MAX_LAYERS, MAX_FREE_PTS, sanitize, newLayer, blank, ready, random, encode, decode,
   };
 })(window.CK = window.CK || {});

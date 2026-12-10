@@ -126,7 +126,7 @@
   function region(S, sh, id, defs) {
     const b = S.base;
     let open = `<g clip-path="url(#${id}clip)">`, close = '</g>';
-    if (b.t === 'none') return { open, close };
+    if (!b.t || b.t === 'none') return { open, close };
     if (b.cov === 'inset') {
       if (!defs.ins) {
         defs.push(`<mask id="${id}ins" maskUnits="userSpaceOnUse" x="-50" y="-50" width="500" height="500"><path d="${sh.d}" fill="#fff" stroke="#000" stroke-width="20"/></mask>`);
@@ -149,7 +149,7 @@
 
   function baseCoat(S, sh, id, defs) {
     const b = S.base, d = sh.d, c = b.col;
-    if (b.t === 'none') return '';
+    if (!b.t || b.t === 'none') return '';
     const R = region(S, sh, id, defs);
     if (b.t === 'royal') return `<g filter="url(#${id}puffB)">${R.open}<path d="${d}" fill="${c}"/>${R.close}</g>`;
     if (b.t === 'glaze') return `<g filter="url(#${id}puffG)" opacity=".8">${R.open}<path d="${d}" fill="${c}"/><path d="${d}" fill="url(#${id}gloss)"/>${R.close}</g>`;
@@ -460,6 +460,9 @@
   /* ---------------- main ---------------- */
   function render(input, opts = {}) {
     const S = CK.state.sanitize(input);
+    const size = opts.size || 400;
+    // nothing to draw until a dough and a shape are chosen: just the empty plate
+    if (!CK.state.ready(S)) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${size}" height="${size}"></svg>`;
     const id = (opts.uid || 'ck') + '-';
     const sh = CK.shapes.get(S.shape), d = sh.d;
     const top = doughColor(S.dough.t, S.bake);
@@ -493,7 +496,6 @@
       crumbs = b.crumbs;
     }
     const T = `translate(200 200) rotate(${f(S.shape.rot)}) scale(${cookieScale(S.shape.sz).toFixed(3)}) translate(-200 -200)`;
-    const size = opts.size || 400;
     const title = S.meta.cn ? `<title>${U.esc(S.meta.cn)}${S.meta.n ? ' by ' + U.esc(S.meta.n) : ''}</title>` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${size}" height="${size}">${title}<defs>${defs.join('')}</defs>` +
       `<g transform="${T}"><g${mask}>${c}</g>${crumbs}</g></svg>`;
