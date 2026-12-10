@@ -231,10 +231,25 @@
         break;
       }
       case 'swirls': {
-        const n = 3 + Math.round(L.dens * 9);
-        const centers = sampleInside(sh, n, r, { minDist: 34, margin: 16 });
-        inner = centers.map(([cx, cy]) => {
-          const R = 9 + w * 1.6 + r() * 6, turns = 2.2, dir = r() < 0.5 ? 1 : -1, a0 = r() * Math.PI * 2, pts = [];
+        // Each swirl must sit wholly inside the cookie and clear of the others. Sizes
+        // are picked first; when the cookie is crowded a swirl shrinks (down to Rmin)
+        // before giving up, so "Lots" means "as many as fit".
+        const want = 3 + Math.round(L.dens * 9), gap = 4, Rmin = Math.max(6 + w * 0.5, w), bb = sh.bbox, g = G(), swirls = [];
+        for (let k = 0; k < want; k++) {
+          let R = 9 + w * 1.6 + r() * 6, spot = null;
+          for (let t = 0; t < 240 && !spot; t++) {
+            if (t && t % 60 === 0) R = Math.max(Rmin, R * 0.8);
+            const x = bb.x + r() * bb.w, y = bb.y + r() * bb.h;
+            if (!g.inside(d, x, y) || g.nearEdge(d, x, y, R + w / 2 + 2)) continue;
+            if (swirls.some((s) => Math.hypot(s[0] - x, s[1] - y) < s[2] + R + w + gap)) continue;
+            spot = [x, y, R];
+          }
+          if (!spot) break;
+          swirls.push(spot);
+        }
+        inner = swirls.map(([cx, cy, R]) => {
+          // fewer turns when the line is thick for the swirl's size, so the arms stay apart
+          const turns = Math.min(2.2, Math.max(0.9, R / (w * 1.5))), dir = r() < 0.5 ? 1 : -1, a0 = r() * Math.PI * 2, pts = [];
           for (let t = 0; t <= turns * Math.PI * 2; t += 0.3) {
             const rr = R * t / (turns * Math.PI * 2);
             pts.push([cx + rr * Math.cos(a0 + dir * t), cy + rr * Math.sin(a0 + dir * t)]);
@@ -345,12 +360,16 @@
     const area = bb.w * bb.h * 0.6 / 1000;
     const per = { non: [2, 12], jim: [0.6, 4.5], conf: [0.3, 2.2] }[L.typ];
     const n = area * (per[0] + L.dens * per[1]);
+    // confetti pieces are big enough to notice overlaps: keep their centers at least
+    // one piece apart (max radius 4.4 + stroke, twice, plus a hair of space)
+    const conf = L.typ === 'conf', minDist = conf ? 10 : 0;
     let pts;
-    if (L.loc === 'all') pts = sampleInside(sh, Math.min(900, Math.round(n)), r, { margin: 2 });
-    else if (L.loc === 'edge') pts = sampleInside(sh, Math.min(600, Math.round(n * 0.4)), r, { edge: 20 });
-    else if (L.loc === 'center') pts = sampleInside(sh, Math.min(500, Math.round(n * 0.35)), r, { center: [sh.anchor[0], sh.anchor[1], Math.min(bb.w, bb.h) * 0.3] });
+    if (L.loc === 'all') pts = sampleInside(sh, Math.min(900, Math.round(n)), r, { margin: 2, minDist });
+    else if (L.loc === 'edge') pts = sampleInside(sh, Math.min(600, Math.round(n * 0.4)), r, { edge: 20, minDist });
+    else if (L.loc === 'center') pts = sampleInside(sh, Math.min(500, Math.round(n * 0.35)), r, { center: [sh.anchor[0], sh.anchor[1], Math.min(bb.w, bb.h) * 0.3], minDist });
     else {
-      const sp = { non: 3.4, jim: 6.5, conf: 8.5 }[L.typ] * (1.35 - L.dens * 0.6), jit = 1 + L.dens * 1.5;
+      const sp = conf ? minDist * (1.3 - L.dens * 0.3) : { non: 3.4, jim: 6.5 }[L.typ] * (1.35 - L.dens * 0.6);
+      const jit = conf ? 0.5 : 1 + L.dens * 1.5;
       const g = placed(L, L.loc);
       pts = [];
       g.strokes.forEach((st) => U.resample(st, sp).forEach(([x, y]) => {
@@ -360,6 +379,8 @@
         const R = Math.max(rr, 3), k = Math.max(1, Math.round(Math.PI * R * R / (sp * sp)) * (L.typ === 'non' ? 2 : 1));
         for (let j = 0; j < k; j++) { const a = r() * Math.PI * 2, q = R * Math.sqrt(r()); pts.push([x + q * Math.cos(a), y + q * Math.sin(a)]); }
       });
+      // where letter strokes meet or cross, drop confetti that would land on a neighbor
+      if (conf) pts = pts.reduce((keep, p) => (keep.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < minDist) ? keep : keep.concat([p])), []);
     }
     let out = '';
     for (const [x, y] of pts) {
