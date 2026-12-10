@@ -35,7 +35,8 @@
   const seed = (v) => (Number.isInteger(v) && v > 0 && v < 2147483647 ? v : 1);
   const pt = (p) => (Array.isArray(p) && p.length === 2 ? [num(p[0], -50, 450, 200, 0), num(p[1], -50, 450, 200, 0)] : null);
   const pts = (v, max) => (Array.isArray(v) ? v.slice(0, max).map(pt).filter(Boolean) : []);
-  const palKey = (v) => en(v, Object.keys(CK.palettes), 'classic');
+  const palKey = (v) => en(v, Object.keys(CK.palettes).concat('custom'), 'classic');
+  const cpal = (v) => CK.CUSTOM_PAL.colors.map((d, i) => col(Array.isArray(v) ? v[i] : null, d));
 
   function layer(l) {
     if (!l || typeof l !== 'object') return null;
@@ -97,6 +98,7 @@
     const S = {
       v: 1,
       pal: opt(o.pal, palKey),
+      cpal: cpal(o.cpal),
       dough: { t: opt(d.t, (v) => en(v, DOUGHS, 'sugar')), th: num(d.th, 0, 1, 0.5, 2), win: en(d.win, WINDOWS, 'heart') },
       shape: { c: opt(sh.c, (v) => en(v, cutters, 'star')), pts: null, sz: num(sh.sz, 0, 1, 0.7, 2), rot: num(sh.rot, -180, 180, 0, 0) },
       base: { t: opt(b.t, (v) => en(v, BASES, 'royal')), col: col(b.col, '#fbf7ef'), cov: en(b.cov, COVS, 'inset'), seed: seed(b.seed) },
@@ -115,7 +117,7 @@
   /* ---------- new things ---------- */
   function newLayer(k, S) {
     const pal = S.pal || 'classic';
-    const P = CK.palettes[pal].colors;
+    const P = CK.palColors(S, pal);
     const sh = CK.shapes.get(S.shape);
     const L = { k, seed: CK.newSeed(), x: sh.text.x, y: sh.text.y, s: sh.text.s, r: 0, txt: 'JOY', face: S.shape.c === 'gingerman' ? 'gingerman' : 'happy', dens: 0.5 };
     if (k === 'pipe') Object.assign(L, { pat: 'outline', col: P[0], w: 5, ins: 12, free: [] });
@@ -193,8 +195,13 @@
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
 
+  /** True if the design uses its custom palette anywhere. */
+  const usesCustom = (S) => S.pal === 'custom' || S.layers.some((L) => L.pal === 'custom');
+
   async function encode(S) {
-    const bytes = new TextEncoder().encode(JSON.stringify(sanitize(S)));
+    S = sanitize(S);
+    if (!usesCustom(S)) delete S.cpal; // keep codes short; decoding restores the default
+    const bytes = new TextEncoder().encode(JSON.stringify(S));
     if (typeof CompressionStream !== 'undefined') {
       try { return 'CK1.' + b64u(await pipe(bytes, CompressionStream)); } catch (e) { /* fall through */ }
     }

@@ -42,6 +42,7 @@
         if (k === 'spr') { L.typ = CK.state.SPR_TYPES[i % 3]; L.loc = CK.state.SPR_LOCS[i % 5]; }
         if (k === 'candy') { L.typ = CK.state.CANDY_TYPES[i % 6]; L.loc = CK.state.CANDY_LOCS[i % 5]; L.spots = [[200, 200], [180, 230]]; }
         S.layers.push(L);
+        if (i % 7 === 0) { S.pal = 'custom'; S.cpal = ['#123456', '#abcdef', '#ff0000', '#00ff00', '#0000ff', '#fedcba']; if (L.pal) L.pal = 'custom'; }
         if (i % 10 === 0) { S.shape.c = 'custom'; S.shape.pts = [[80, 80], [320, 90], [300, 320], [200, 260], [90, 310]]; }
         S.meta = { n: 'Tester ' + i, cn: 'Cookie “' + i + '” & <friends>' };
         designs.push(S);
@@ -57,6 +58,14 @@
         if (code !== code2) { fails++; lines.push(`✗ #${i}: code changed after round trip`); }
         if (r1 !== r2) { fails++; lines.push(`✗ #${i}: render changed after round trip`); }
         if (i < 40) document.getElementById('grid').insertAdjacentHTML('beforeend', CK.render(back, { uid: 'g' + i, size: 120 }));
+      }
+      // the custom palette survives a round trip, and is left out of codes that don't use it
+      {
+        const S = CK.state.sanitize(designs[0]), back = await CK.state.decode(await CK.state.encode(S));
+        if (back.pal !== 'custom' || back.cpal.join() !== S.cpal.join()) { fails++; lines.push('✗ custom palette lost in round trip'); }
+        const P = CK.state.sanitize(Object.assign({}, designs[1], { pal: 'classic', cpal: ['#000000'] }));
+        P.layers.forEach((L) => { if (L.pal) L.pal = 'classic'; });
+        if ((await CK.state.encode(P)) !== (await CK.state.encode(Object.assign({}, P, { cpal: undefined })))) { fails++; lines.push('✗ unused custom palette changed the code'); }
       }
       // garbage input must never throw from sanitize/render
       for (const junk of [null, 42, 'x', { layers: 'no' }, { layers: [{ k: 'pipe', free: 'bad', w: 1e9 }] }, { shape: { c: 'custom', pts: [[1]] } }, { base: { col: 'red' } }]) {

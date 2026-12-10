@@ -396,7 +396,7 @@
   }
 
   function sprinkleLayer(L, i, S, sh, id) {
-    const r = CK.rng(L.seed), bb = sh.bbox, colors = CK.palettes[L.pal].colors;
+    const r = CK.rng(L.seed), bb = sh.bbox, colors = CK.palColors(S, L.pal);
     const area = bb.w * bb.h * 0.6 / 1000;
     const per = { non: [2, 12], jim: [0.6, 4.5], conf: [0.3, 2.2] }[L.typ];
     // jimmies & confetti can be resized; bigger pieces come in somewhat fewer numbers.
@@ -450,7 +450,7 @@
 
   const CANDY_SIZE = { mm: 9, kiss: 11, chip: 7, drag: 3.8, redhot: 4.6, pep: 5 };
   function candyLayer(L, i, S, sh, id) {
-    const r = CK.rng(L.seed), sz = CANDY_SIZE[L.typ], colors = CK.palettes[L.pal].colors;
+    const r = CK.rng(L.seed), sz = CANDY_SIZE[L.typ], colors = CK.palColors(S, L.pal);
     const many = L.typ === 'pep' ? 4 : 1;
     const minDist = L.typ === 'pep' ? 4 : sz * 2.1;
     const jam = jamWindow(S, sh), pad = L.typ === 'kiss' ? 12 : L.typ === 'pep' ? 6 : sz;

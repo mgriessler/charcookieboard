@@ -140,7 +140,7 @@
       ends ? h('span', { class: 'ends' }, h('span', null, ends[0]), h('span', null, ends[1])) : null);
   }
   function colorRow(value, pick) {
-    const all = [...new Set([...CK.palettes[UI.S.pal || 'classic'].colors, ...CK.EXTRA_COLORS])];
+    const all = [...new Set([...CK.palColors(UI.S, UI.S.pal || 'classic'), ...CK.EXTRA_COLORS])];
     const custom = h('input', { type: 'color', value, 'aria-label': 'Custom color' });
     custom.addEventListener('input', () => live(() => pick(custom.value, true)));
     custom.addEventListener('change', () => { commit(); buildPanels(); });
@@ -148,10 +148,40 @@
       all.map((c) => h('button', { type: 'button', class: 'sw' + (c === value ? ' on' : ''), style: `--c:${c}`, title: c, 'aria-label': 'Color ' + c, onclick: () => change(() => pick(c)) })),
       h('label', { class: 'sw custom' + (all.includes(value) ? '' : ' on'), title: 'Pick any color', style: all.includes(value) ? '' : `--c:${value}` }, custom, h('span', { 'aria-hidden': 'true' }, '🎨')));
   }
+  /** Palette picker: the presets plus "Custom". With Custom chosen, its six colors can be edited
+   *  here. There is one custom palette per cookie, so an edit shows everywhere it is used. */
   function paletteRow(value, pick, small) {
-    return h('div', { class: 'palettes' + (small ? ' small' : '') }, Object.entries(CK.palettes).map(([k, p]) =>
-      h('button', { type: 'button', class: 'pal' + (k === value ? ' on' : ''), 'aria-pressed': String(k === value), onclick: () => pick(k) },
-        h('span', { class: 'strip' }, p.colors.map((c) => h('i', { style: `background:${c}` }))), h('span', { class: 'pname' }, p.name))));
+    const pals = [...Object.entries(CK.palettes), ['custom', { name: CK.CUSTOM_PAL.name, colors: UI.S.cpal }]];
+    const row = h('div', { class: 'palettes' + (small ? ' small' : '') }, pals.map(([k, p]) =>
+      h('button', { type: 'button', class: 'pal' + (k === 'custom' ? ' custom' : '') + (k === value ? ' on' : ''), 'aria-pressed': String(k === value), onclick: () => pick(k) },
+        h('span', { class: 'strip' }, p.colors.map((c) => h('i', { style: `background:${c}` }))), h('span', { class: 'pname' }, k === 'custom' ? '🎨 ' + p.name : p.name))));
+    return value === 'custom' ? h('div', null, row, customEditor()) : row;
+  }
+  /** Six color pickers for the custom palette. Icing and wet-on-wet colors taken from a slot follow
+   *  it when it changes; sprinkles and candies read the palette directly. */
+  function customEditor() {
+    return h('div', { class: 'cpal-edit' }, h('span', { class: 'lbl' }, 'Your colors'), h('div', { class: 'swatches' }, UI.S.cpal.map((c, i) => {
+      let prev = c;
+      const inp = h('input', { type: 'color', value: c, 'aria-label': `Custom palette color ${i + 1}` });
+      const sw = h('label', { class: 'sw custom', title: 'Change color ' + (i + 1), style: `--c:${c}` }, inp);
+      inp.addEventListener('input', () => {
+        const v = inp.value.toLowerCase(), old = prev;
+        prev = v;
+        sw.style.setProperty('--c', v);
+        document.querySelectorAll(`.pal.custom .strip i:nth-child(${i + 1})`).forEach((el) => { el.style.background = v; });
+        live((S) => {
+          S.cpal[i] = v;
+          if (S.pal !== 'custom') return;
+          S.layers.forEach((L) => {
+            if (L.k === 'pipe' && L.col === old) L.col = v;
+            if (L.k === 'wet') L.cols = L.cols.map((x) => (x === old ? v : x));
+          });
+          if (S.base.t === 'sanding' && S.base.col === old) S.base.col = v;
+        });
+      });
+      inp.addEventListener('change', () => { commit(); buildPanels(); });
+      return sw;
+    })));
   }
   const reshuffle = (fn, label = '🎲 Regenerate Seed') => h('button', { type: 'button', class: 'btn ghost sm', onclick: () => change((S) => fn(S)) }, label);
   const note = (text) => h('p', { class: 'note' }, text);
@@ -207,7 +237,7 @@
   function applyPalette(key) {
     change((S) => {
       S.pal = key;
-      const P = CK.palettes[key].colors;
+      const P = CK.palColors(S, key);
       let pi = 0;
       S.layers.forEach((L) => {
         if (L.k === 'pipe') L.col = P[pi++ % P.length];
@@ -227,7 +257,7 @@
         const was = S.base.t;
         S.base.t = v;
         if (isDip(v) && !isDip(was)) S.base.col = '#4a2a1a';
-        else if (!isDip(v) && (isDip(was) || !was || was === 'none' || was === 'sanding')) S.base.col = v === 'sanding' ? CK.palettes[S.pal || 'classic'].colors[0] : '#fbf7ef';
+        else if (!isDip(v) && (isDip(was) || !was || was === 'none' || was === 'sanding')) S.base.col = v === 'sanding' ? CK.palColors(S, S.pal || 'classic')[0] : '#fbf7ef';
       }), 'small')),
     ];
     if (b.t && b.t !== 'none') {
@@ -610,12 +640,14 @@
     $('#btn-surprise').addEventListener('click', () => {
       const S = CK.state.random();
       S.meta = Object.assign({}, UI.S.meta);
+      S.cpal = UI.S.cpal.slice();
       UI.load(S);
     });
     $('#btn-reset').addEventListener('click', () => {
       if (!confirm('Start over with an empty plate?')) return;
       const S = CK.state.blank();
       S.meta = Object.assign({}, UI.S.meta);
+      S.cpal = UI.S.cpal.slice();
       UI.load(S);
     });
     document.addEventListener('keydown', (e) => {

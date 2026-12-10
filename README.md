@@ -54,4 +54,4 @@ Open `tests.html` while the site is running locally. It makes 200 random cookies
 | `js/export.js` | PNG/SVG downloads, copying, and the mailto link |
 | `js/host.js` | The host corner |
 
-> ⚠️ Once guests start RSVPing, don't rename keys or option values in `state.js`, and don't remove palettes. Codes guests already sent would stop matching.
+> ⚠️ Once guests start RSVPing, don't rename keys or option values in `state.js`, and don't remove palettes. (`custom` is a reserved palette key: its six colors travel in the code as `cpal`.) Codes guests already sent would stop matching.
