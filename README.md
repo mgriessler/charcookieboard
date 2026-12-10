@@ -4,6 +4,8 @@ Guests RSVP to the cookie party by designing a cookie. Each design becomes a sho
 
 This is a plain static site: no npm, no build step, no server.
 
+This project was vibe coded with Claude: Claude wrote all of the code from plain-language requests. That made it easy to build a fun, one-off website for a party without spending weeks writing it by hand.
+
 ## Before you publish
 
 Edit **`js/config.js`**:
@@ -54,7 +56,7 @@ Open `tests.html` while the site is running locally. It makes 200 random cookies
 | `js/export.js` | PNG/SVG downloads, copying, and the mailto link |
 | `js/host.js` | The host corner |
 
-> ⚠️ Once guests start RSVPing, don't rename keys or option values in `state.js`, and don't remove palettes. (`custom` is a reserved palette key: its six colors travel in the code as `cpal`.) Codes guests already sent would stop matching.
+> ⚠️ Once guests start RSVPing, don't rename keys or option values in `state.js`, and don't remove palettes. Codes guests already sent would stop matching. `custom` is a reserved palette key: its six colors travel in the code as `cpal`.
 
 ## License
 
