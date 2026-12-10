@@ -253,8 +253,13 @@
       const ta = h('textarea', { rows: 2, maxlength: 30, class: 'txt', 'aria-label': 'Text', spellcheck: 'false', value: L.txt });
       ta.addEventListener('input', () => lv((L) => { L.txt = ta.value; }));
       ta.addEventListener('change', commit);
-      const ins = (ch) => h('button', { type: 'button', class: 'btn ghost sm', onclick: () => { ta.value = (ta.value + ch).slice(0, 30); lv((L) => { L.txt = ta.value; }); commit(); } }, ch);
-      out.push(field('Your text', ta, h('div', { class: 'row' }, ins('♥'), ins('★'), ins('!'), h('span', { class: 'note' }, 'Letters A–Z, numbers, ♥ ★ ! ? & + - . , — Enter for a new line'))));
+      // emoji can be two characters long, so only insert one if it fits whole (30 max)
+      const ins = (ch) => h('button', { type: 'button', class: 'btn ghost sm', title: 'Add ' + ch, onclick: () => {
+        if ((ta.value + ch).length > 30) { toast('That’s as much text as fits!'); return; }
+        ta.value += ch; lv((L) => { L.txt = ta.value; }); commit();
+      } }, ch);
+      out.push(field('Your text', ta, h('div', { class: 'row' }, ['♥', '★', '❄', '🎄', '⛄', '🎁', '🔔'].map(ins)),
+        h('span', { class: 'note' }, 'Letters A–Z, numbers, ! ? & + - . , and the symbols above. Enter for a new line.')));
     } else {
       out.push(field('Face', tiles(FACES, L.face, (v) => change((S) => { S.layers[i].face = v; }), 'small')));
     }
@@ -300,6 +305,7 @@
       }[L.pat]));
     } else if (L.k === 'spr') {
       out.push(field('Type', tiles(SPR_TYPES, L.typ, (v) => set((L) => { L.typ = v; }), 'small')));
+      if (L.typ !== 'non') out.push(slider('Sprinkle size', L.sz, 0.5, 2, 0.05, (v) => lv((L) => { L.sz = v; }), (v) => (v < 0.8 ? 'Small' : v < 1.2 ? 'Regular' : v < 1.6 ? 'Big' : 'Jumbo'), ['Small', 'Jumbo']));
       out.push(field('Colors', paletteRow(L.pal, (v) => set((L) => { L.pal = v; }), true)));
       out.push(field('Where', seg(SPR_LOCS, L.loc, (v) => set((L) => {
         if ((v === 'text' || v === 'face') && v !== L.loc) Object.assign(L, CK.shapes.get(UI.S.shape)[v], { r: 0 });

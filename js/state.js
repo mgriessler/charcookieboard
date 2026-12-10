@@ -71,6 +71,7 @@
       L.ang = num(l.ang, -90, 90, 0, 0);
     } else if (k === 'spr') {
       L.typ = en(l.typ, SPR_TYPES, 'non');
+      L.sz = num(l.sz, 0.5, 2, 1, 2); // piece size for jimmies & confetti; codes without it read as 1
       L.loc = en(l.loc, SPR_LOCS, 'all');
       L.pal = palKey(l.pal);
     } else {

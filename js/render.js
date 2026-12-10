@@ -355,25 +355,54 @@
     return `<g filter="url(#${id}wet)">${Rg.open}${inner}${Rg.close}</g>`;
   }
 
+  /** Points spread evenly along a stroke, centered (half a gap in from each tip), so even a
+   *  sparse layout keeps every stroke of a letter or face visible. With `atLeast`, the gaps are
+   *  never shorter than sp (for pieces that must not touch). */
+  function along(st, sp, atLeast) {
+    const seg = [];
+    let len = 0;
+    for (let k = 1; k < st.length; k++) { const l = Math.hypot(st[k][0] - st[k - 1][0], st[k][1] - st[k - 1][1]); seg.push(l); len += l; }
+    if (!len) return st.length ? [st[0].slice()] : [];
+    const n = Math.max(1, atLeast ? Math.floor(len / sp) : Math.round(len / sp)), out = [];
+    let k = 0, at = 0;
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) * len / n;
+      while (k < seg.length - 1 && at + seg[k] < t) at += seg[k++];
+      const u = seg[k] ? (t - at) / seg[k] : 0;
+      out.push([st[k][0] + (st[k + 1][0] - st[k][0]) * u, st[k][1] + (st[k + 1][1] - st[k][1]) * u]);
+    }
+    return out;
+  }
+
   function sprinkleLayer(L, i, S, sh, id) {
     const r = CK.rng(L.seed), bb = sh.bbox, colors = CK.palettes[L.pal].colors;
     const area = bb.w * bb.h * 0.6 / 1000;
     const per = { non: [2, 12], jim: [0.6, 4.5], conf: [0.3, 2.2] }[L.typ];
-    const n = area * (per[0] + L.dens * per[1]);
+    // jimmies & confetti can be resized; bigger pieces come in somewhat fewer numbers.
+    // Confetti on text or a face also follows the letter/face size, so a letter is always
+    // several pieces tall and stays readable (Sprinkle size then adjusts from there).
+    const onLines = L.loc === 'text' || L.loc === 'face';
+    const sz = L.typ === 'non' ? 1 : L.sz * (L.typ === 'conf' && onLines ? U.clamp(L.s / 70, 0.35, 1.5) : 1);
+    const n = area * (per[0] + L.dens * per[1]) / sz;
     // confetti pieces are big enough to notice overlaps: keep their centers at least
     // one piece apart (max radius 4.4 + stroke, twice, plus a hair of space)
-    const conf = L.typ === 'conf', minDist = conf ? 10 : 0;
+    const conf = L.typ === 'conf', minDist = conf ? 10 * sz : 0;
     let pts;
     if (L.loc === 'all') pts = sampleInside(sh, Math.min(900, Math.round(n)), r, { margin: 2, minDist });
     else if (L.loc === 'edge') pts = sampleInside(sh, Math.min(600, Math.round(n * 0.4)), r, { edge: 20, minDist });
     else if (L.loc === 'center') pts = sampleInside(sh, Math.min(500, Math.round(n * 0.35)), r, { center: [sh.anchor[0], sh.anchor[1], Math.min(bb.w, bb.h) * 0.3], minDist });
     else {
-      const sp = conf ? minDist * (1.3 - L.dens * 0.3) : { non: 3.4, jim: 6.5 }[L.typ] * (1.35 - L.dens * 0.6);
-      const jit = conf ? 0.5 : 1 + L.dens * 1.5;
+      // Density sweeps the spacing along the lines from sparse to packed, evenly across the
+      // slider (geometric, so every step looks like a similar change). Confetti goes no closer
+      // than one piece apart, since closer pieces would overlap.
+      const sp = conf ? minDist * (1.9 - 0.9 * L.dens) : { non: 3.4, jim: 6.5 * sz }[L.typ] * { non: 5, jim: 4 }[L.typ] * Math.pow({ non: 0.11, jim: 0.14 }[L.typ], L.dens);
+      const jit = conf ? 0 : 1 + L.dens * 1.5;
+      // nonpareils pile up two deep at full density, one deep at the sparse end
+      const deep = () => (L.typ === 'non' ? 1 + (r() < L.dens ? 1 : 0) : 1);
       const g = placed(L, L.loc);
       pts = [];
-      g.strokes.forEach((st) => U.resample(st, sp).forEach(([x, y]) => {
-        for (let k = 0; k < (L.typ === 'non' ? 2 : 1); k++) pts.push([x + r.range(-jit, jit), y + r.range(-jit, jit)]);
+      g.strokes.forEach((st) => along(st, sp, conf).forEach(([x, y]) => {
+        for (let k = deep(); k > 0; k--) pts.push([x + r.range(-jit, jit), y + r.range(-jit, jit)]);
       }));
       g.dots.forEach(([x, y, rr]) => {
         const R = Math.max(rr, 3), k = Math.max(1, Math.round(Math.PI * R * R / (sp * sp)) * (L.typ === 'non' ? 2 : 1));
@@ -387,11 +416,11 @@
       const c = r.pick(colors);
       if (L.typ === 'non') out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r.range(1.5, 2.2))}" fill="${c}"/>`;
       else if (L.typ === 'jim') {
-        const a = r() * Math.PI, len = r.range(3, 4.6), dx = Math.cos(a) * len, dy = Math.sin(a) * len;
+        const a = r() * Math.PI, len = r.range(3, 4.6) * sz, dx = Math.cos(a) * len, dy = Math.sin(a) * len;
         out += `<path d="M${f(x - dx)} ${f(y - dy)}L${f(x + dx)} ${f(y + dy)}" stroke="${c}"/>`;
-      } else out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r.range(3.4, 4.4))}" fill="${c}" stroke="${U.shade(c, -0.15)}" stroke-width=".8"/>`;
+      } else out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r.range(3.4, 4.4) * sz)}" fill="${c}" stroke="${U.shade(c, -0.15)}" stroke-width="${f(0.8 * sz)}"/>`;
     }
-    const attrs = L.typ === 'jim' ? ' stroke-width="3" stroke-linecap="round"' : '';
+    const attrs = L.typ === 'jim' ? ` stroke-width="${f(3 * sz)}" stroke-linecap="round"` : '';
     return `<g filter="url(#${id}drop)"${attrs}>${out}</g>`;
   }
 

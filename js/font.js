@@ -15,6 +15,23 @@
     }
     return pts.join(' ');
   })();
+  /** A closed circle (or arc) as a stroke spec. */
+  const ring = (cx, cy, r, n = 16) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = i / n * Math.PI * 2;
+    return (cx + r * Math.cos(a)).toFixed(2) + ',' + (cy + r * Math.sin(a)).toFixed(2);
+  }).join(' ');
+  /** Snowflake: three crossing bars, each arm tipped with a small V. */
+  const flake = (() => {
+    const cx = 2.6, cy = 3, R = 2.8, out = [];
+    const p = (r, a) => (cx + r * Math.cos(a)).toFixed(2) + ',' + (cy + r * Math.sin(a)).toFixed(2);
+    for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * Math.PI / 3; out.push(p(R, a) + ' ' + p(R, a + Math.PI)); }
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 2 + k * Math.PI / 3, b = cx + 1.75 * Math.cos(a), c = cy + 1.75 * Math.sin(a);
+      const v = (d) => (b + 0.85 * Math.cos(a + d)).toFixed(2) + ',' + (c + 0.85 * Math.sin(a + d)).toFixed(2);
+      out.push(v(0.8) + ' ' + b.toFixed(2) + ',' + c.toFixed(2) + ' ' + v(-0.8));
+    }
+    return out.join('|');
+  })();
 
   const RAW = {
     A: '0,6 2,0 4,6|0.8,3.8 3.2,3.8',
@@ -64,9 +81,17 @@
     '&': '4,6 0.8,2 0.8,0.8 1.6,0 2.6,0 3.2,0.8 3,1.8 0.2,4 0.2,5.2 1.2,6 2.4,6 4,3.6',
     '♥': ['4.4', '2.2,1.6 1.7,0.6 0.9,0.2 0.1,1 0,2.2 0.6,3.8 2.2,6 3.8,3.8 4.4,2.2 4.3,1 3.5,0.2 2.7,0.6 2.2,1.6'],
     '*': ['4.6', star],
+    // festive symbols (the text box has buttons for these)
+    '❄': ['5.2', flake],
+    '🎄': ['4.4', '2.2,0 0.7,2.2 1.5,2.2 0,4.6 4.4,4.6 2.9,2.2 3.7,2.2 2.2,0|2.2,4.6 2.2,6'],
+    // snowman: head, body, top hat and stick arms (two circles alone read as an 8)
+    '⛄': ['5.6', ring(2.8, 1.8, 1) + '|' + ring(2.8, 4.4, 1.6, 20) + '|1.8,0.8 3.8,0.8|2.3,0.8 2.3,0 3.3,0 3.3,0.8|1.4,3.8 0.2,2.7|4.2,3.8 5.4,2.7'],
+    '🎁': ['4.4', '0.2,2.2 4.2,2.2 4.2,6 0.2,6 0.2,2.2|2.2,2.2 2.2,6|2.2,2.2 0.9,0.6 0.7,1.8 2.2,2.2 3.5,0.6 3.7,1.8 2.2,2.2'],
+    '🔔': ['4.4', '0.2,5 0.9,4.1 1,2.2 1.5,1.1 2.2,0.7 2.9,1.1 3.4,2.2 3.5,4.1 4.2,5 0.2,5|2.2,0 2.2,0.7|1.7,5.7 2.7,5.7'],
     ' ': ['2.2', ''],
   };
   RAW['★'] = RAW['*'];
+  RAW['☃'] = RAW['⛄'];
 
   const GLYPHS = {};
   for (const [ch, spec] of Object.entries(RAW)) {
